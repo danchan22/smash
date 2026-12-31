@@ -37,17 +37,29 @@ export default function NewSession() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
+useEffect(() => {
     async function loadMembers() {
-      const { data } = await supabase
+      const { data, error: fetchError } = await supabase
         .from('members')
         .select('*')
-        .order('is_core', { ascending: false })
         .order('name', { ascending: true })
 
-      if (data) {
-        setMembers(data)
-        setSelectedMemberIds(data.filter((m) => m.is_core).map((m) => m.id))
+      if (fetchError) {
+        setError('Could not load members: ' + fetchError.message)
+        return
+      }
+
+      if (data && data.length > 0) {
+        // Put core members first, then guests
+        const sorted = [...data].sort(
+          (a, b) => Number(Boolean(b.is_core)) - Number(Boolean(a.is_core))
+        )
+        setMembers(sorted)
+        setSelectedMemberIds(
+          sorted.filter((m) => m.is_core !== false).map((m) => m.id)
+        )
+      } else {
+        setError('No members found in the Supabase "members" table.')
       }
     }
     loadMembers()
